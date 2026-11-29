@@ -32,8 +32,8 @@ services:
     restart: unless-stopped
 
     environment:
-      # The host's zone, from .env (TZ there), else Europe/Berlin.
-      TZ: ${TZ:-Europe/Berlin}
+      # The host's zone, from TIMEZONE in .env (the container's TZ).
+      TZ: ${TIMEZONE}
       BACKEND_ADDR: ":8080"
       PUBLIC_FQDN: "${PUBLIC_FQDN:?set PUBLIC_FQDN in .env, the hostname your proxy serves this app on}"
       # Path prefix the proxy forwards unstripped, e.g. /transmission; empty
