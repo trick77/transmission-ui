@@ -32,6 +32,10 @@ type OIDC interface {
 // parent domain cannot overwrite them.
 const cookiePrefix = "tmui_"
 
+// callbackPath is where the identity provider sends the browser back to,
+// below the base path. The route and the redirect URL both come from it.
+const callbackPath = "/api/auth/callback"
+
 // SessionCookieName is the name of the browser cookie carrying the session.
 const SessionCookieName = cookiePrefix + "session"
 
@@ -62,7 +66,7 @@ func OIDCConfig(cfg config.Config) auth.OIDCConfig {
 		Issuer:       cfg.OIDCIssuer,
 		ClientID:     cfg.OIDCClientID,
 		ClientSecret: cfg.OIDCClientSecret,
-		RedirectURL:  cfg.OIDCRedirectURL,
+		RedirectURL:  cfg.PublicURL + callbackPath,
 		Group:        cfg.OIDCAllowedGroup,
 		CookiePrefix: cookiePrefix,
 		CookiePath:   cookiePath(cfg.BasePath),
@@ -165,7 +169,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle(p("GET /readyz"), http.StripPrefix(s.cfg.BasePath, probes))
 
 	mux.HandleFunc(p("GET /api/auth/login"), s.handleLogin)
-	mux.HandleFunc(p("GET /api/auth/callback"), s.handleCallback)
+	mux.HandleFunc(p("GET "+callbackPath), s.handleCallback)
 	// GET on purpose. The UI has no sign-out control, so this is reached by
 	// typing the URL, which a POST-only route would make impossible. The cost
 	// is that a cross-site link can sign the user out; it cannot do more.

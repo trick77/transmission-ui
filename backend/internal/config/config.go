@@ -47,7 +47,6 @@ type Config struct {
 	OIDCIssuer                string
 	OIDCClientID              string
 	OIDCClientSecret          string
-	OIDCRedirectURL           string
 	OIDCPostLogoutRedirectURL string
 	OIDCAllowedGroup          string
 
@@ -65,6 +64,10 @@ type Config struct {
 	// LeftoverPublicURL records that BACKEND_PUBLIC_URL is still set, so the
 	// caller can warn: it is no longer read.
 	LeftoverPublicURL bool
+	// LeftoverOIDCRedirectURL records that BACKEND_OIDC_REDIRECT_URL is still
+	// set, so the caller can warn: it is no longer read, the redirect URL is
+	// derived from the public URL.
+	LeftoverOIDCRedirectURL bool
 	// GeneratedSessionSecret records that no secret was configured, so the
 	// caller can warn: every restart invalidates the outstanding sessions.
 	GeneratedSessionSecret bool
@@ -86,6 +89,7 @@ func Load() (Config, error) {
 	}
 	secret := r.String("BACKEND_SESSION_SECRET", "")
 	cfg.LeftoverPublicURL = os.Getenv("BACKEND_PUBLIC_URL") != ""
+	cfg.LeftoverOIDCRedirectURL = os.Getenv("BACKEND_OIDC_REDIRECT_URL") != ""
 	loadPublicURL(r, &cfg)
 	switch cfg.AuthMode {
 	case AuthModeOIDC:
@@ -95,15 +99,6 @@ func Load() (Config, error) {
 		cfg.OIDCIssuer = r.Required("BACKEND_OIDC_ISSUER")
 		cfg.OIDCClientID = r.Required("BACKEND_OIDC_CLIENT_ID")
 		cfg.OIDCClientSecret = r.Required("BACKEND_OIDC_CLIENT_SECRET")
-		cfg.OIDCRedirectURL = r.Required("BACKEND_OIDC_REDIRECT_URL")
-		// The callback is only mounted under the public URL's path, so a
-		// redirect URL outside it 404s after the round-trip to the IdP -- a
-		// failure that only shows up once a real login is attempted.
-		if cfg.OIDCRedirectURL != "" &&
-			!strings.HasPrefix(cfg.OIDCRedirectURL, strings.TrimRight(cfg.PublicURL, "/")+"/") {
-			r.Fail("BACKEND_OIDC_REDIRECT_URL (%s) must sit under https://<PUBLIC_FQDN><BACKEND_BASE_PATH> (%s)",
-				cfg.OIDCRedirectURL, cfg.PublicURL)
-		}
 		cfg.RPCPass = r.String("TRANSMISSION_PASSWORD", "")
 	case AuthModeForm:
 		// There is no group source in this mode: the credential check is the

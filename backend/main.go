@@ -88,6 +88,9 @@ func run(parent context.Context) error {
 	if cfg.LeftoverPublicURL {
 		log.Warn("BACKEND_PUBLIC_URL is no longer read: set PUBLIC_FQDN (and BACKEND_BASE_PATH for a path prefix) and remove it")
 	}
+	if cfg.LeftoverOIDCRedirectURL {
+		log.Warn("BACKEND_OIDC_REDIRECT_URL is no longer read: the redirect URL is always https://<PUBLIC_FQDN><BACKEND_BASE_PATH>/api/auth/callback; remove it")
+	}
 	if cfg.GeneratedSessionSecret {
 		log.Warn("BACKEND_SESSION_SECRET is unset: generated a per-process one, so every restart signs everyone out")
 	}

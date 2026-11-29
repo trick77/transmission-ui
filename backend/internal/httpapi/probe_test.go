@@ -133,9 +133,10 @@ func wantJSONError(t *testing.T, srv *Server, method, path string, want int, bod
 }
 
 func TestOIDCConfigAndSessionsCarryPrefix(t *testing.T) {
-	cfg := config.Config{BasePath: "/transmission", OIDCAllowedGroup: "media", SecureCookies: true}
+	cfg := config.Config{BasePath: "/transmission", OIDCAllowedGroup: "media", SecureCookies: true, PublicURL: "https://host.example/transmission"}
 	o := OIDCConfig(cfg)
-	if o.CookiePrefix != "tmui_" || o.CookiePath != "/transmission/" || o.Group != "media" || !o.Secure {
+	if o.CookiePrefix != "tmui_" || o.CookiePath != "/transmission/" || o.Group != "media" || !o.Secure ||
+		o.RedirectURL != "https://host.example/transmission/api/auth/callback" {
 		t.Fatalf("oidc config: %+v", o)
 	}
 	cookie, err := newSessions(t, cfg).Encode(auth.Claims{Subject: "u1"})

@@ -116,7 +116,6 @@ func TestRunStopsDuringDiscovery(t *testing.T) {
 	t.Setenv("BACKEND_OIDC_ISSUER", idp.URL)
 	t.Setenv("BACKEND_OIDC_CLIENT_ID", "tmui")
 	t.Setenv("BACKEND_OIDC_CLIENT_SECRET", "secret")
-	t.Setenv("BACKEND_OIDC_REDIRECT_URL", "http://127.0.0.1:8080/api/auth/callback")
 	t.Setenv("TRANSMISSION_USER", "user")
 
 	ctx, cancel := context.WithCancel(t.Context())
@@ -147,6 +146,8 @@ func TestRunStopsCleanly(t *testing.T) {
 	t.Setenv("BACKEND_ADDR", "127.0.0.1:0")
 	t.Setenv("PUBLIC_FQDN", "127.0.0.1:8080")
 	t.Setenv("BACKEND_AUTH_MODE", "form")
+	// A leftover: still set by an old compose file, only warned about.
+	t.Setenv("BACKEND_OIDC_REDIRECT_URL", "http://127.0.0.1:8080/api/auth/callback")
 	t.Setenv("TRANSMISSION_USER", "user")
 	t.Setenv("TRANSMISSION_PASSWORD", "pass")
 

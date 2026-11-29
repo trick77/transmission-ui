@@ -22,7 +22,6 @@ func oidcEnv(extra map[string]string) map[string]string {
 		"BACKEND_OIDC_ISSUER":        "https://idp.example",
 		"BACKEND_OIDC_CLIENT_ID":     "id",
 		"BACKEND_OIDC_CLIENT_SECRET": "secret",
-		"BACKEND_OIDC_REDIRECT_URL":  "https://host.example/transmission/api/auth/callback",
 		"TRANSMISSION_USER":          "u",
 		"TRANSMISSION_PASSWORD":      "p",
 	}
@@ -32,19 +31,7 @@ func oidcEnv(extra map[string]string) map[string]string {
 	return e
 }
 
-// A redirect URL outside the public URL's path 404s after the IdP round-trip,
-// which only shows up on a real login. Refuse it at startup instead.
-func TestRedirectURLMustSitUnderPublicURL(t *testing.T) {
-	withEnv(t, oidcEnv(map[string]string{
-		"BACKEND_OIDC_REDIRECT_URL": "https://host.example/api/auth/callback",
-	}))
-	_, err := Load()
-	if err == nil || !strings.Contains(err.Error(), "must sit under") {
-		t.Fatalf("want a redirect-url complaint, got %v", err)
-	}
-}
-
-func TestRedirectURLUnderPrefixIsAccepted(t *testing.T) {
+func TestOIDCModeDerivesPublicURL(t *testing.T) {
 	withEnv(t, oidcEnv(nil))
 	cfg, err := Load()
 	if err != nil {
@@ -152,9 +139,9 @@ func TestMissingOIDCSettingsAreListedInOrder(t *testing.T) {
 	if err == nil {
 		t.Fatal("want an error")
 	}
-	issuer, redirect := strings.Index(err.Error(), "BACKEND_OIDC_ISSUER"), strings.Index(err.Error(), "BACKEND_OIDC_REDIRECT_URL")
-	if issuer < 0 || redirect < issuer {
-		t.Fatalf("want issuer listed before redirect URL: %v", err)
+	issuer, secret := strings.Index(err.Error(), "BACKEND_OIDC_ISSUER"), strings.Index(err.Error(), "BACKEND_OIDC_CLIENT_SECRET")
+	if issuer < 0 || secret < issuer {
+		t.Fatalf("want issuer listed before client secret: %v", err)
 	}
 }
 
@@ -243,17 +230,6 @@ func TestBasePathMustBeAPathPrefix(t *testing.T) {
 	}
 }
 
-// The derived public URL is https: a redirect URL on plain http sits outside it.
-func TestRedirectURLMustUseTheDerivedScheme(t *testing.T) {
-	os.Clearenv()
-	withEnv(t, oidcEnv(map[string]string{
-		"BACKEND_OIDC_REDIRECT_URL": "http://host.example/transmission/api/auth/callback",
-	}))
-	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "must sit under") {
-		t.Fatalf("want a redirect-url complaint, got %v", err)
-	}
-}
-
 // BACKEND_PUBLIC_URL is no longer read; a deployment that still sets it is
 // flagged so main can warn instead of silently ignoring it.
 func TestLeftoverPublicURLIsFlagged(t *testing.T) {
@@ -274,6 +250,29 @@ func TestLeftoverPublicURLIsFlagged(t *testing.T) {
 	}
 	if cfg.LeftoverPublicURL {
 		t.Fatal("flagged without BACKEND_PUBLIC_URL")
+	}
+}
+
+// BACKEND_OIDC_REDIRECT_URL is no longer read; a deployment that still sets
+// it is flagged so main can warn instead of silently ignoring it.
+func TestLeftoverOIDCRedirectURLIsFlagged(t *testing.T) {
+	os.Clearenv()
+	withEnv(t, oidcEnv(map[string]string{"BACKEND_OIDC_REDIRECT_URL": "https://elsewhere.example/cb"}))
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if !cfg.LeftoverOIDCRedirectURL {
+		t.Fatal("leftover BACKEND_OIDC_REDIRECT_URL not flagged")
+	}
+	os.Clearenv()
+	withEnv(t, oidcEnv(nil))
+	cfg, err = Load()
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if cfg.LeftoverOIDCRedirectURL {
+		t.Fatal("flagged without BACKEND_OIDC_REDIRECT_URL")
 	}
 }
 
