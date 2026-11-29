@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"time"
+	_ "time/tzdata" // the distroless image ships no zoneinfo; TZ from .env must load anyway
 
 	"github.com/trick77/ship/kit/auth"
 	"github.com/trick77/ship/kit/httpx"
