@@ -20,7 +20,7 @@ const shot = (page: Page, name: string) => page.screenshot({ path: `test-results
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
-  await expect(page.locator('.row').first()).toBeVisible({ timeout: 15000 })
+  await expect(page.locator('.row').first()).toBeVisible()
 })
 
 test('list renders every daemon torrent and the sidebar counts match', async ({ page }) => {
@@ -129,11 +129,11 @@ test('pause and resume flip the daemon status', async ({ page }) => {
   // The entry carries its ␣ shortcut hint, so match the label, not the whole cell.
   await row.locator('.acts .more').click()
   await page.locator('.cmenu .it', { hasText: 'Pause' }).click()
-  await expect.poll(async () => (await torrents()).find(t => t.id === seeding.id)!.status, { timeout: 8000 }).toBe(0)
-  await expect(row.locator('.sdot.stop')).toBeVisible({ timeout: 8000 })
+  await expect.poll(async () => (await torrents()).find(t => t.id === seeding.id)!.status).toBe(0)
+  await expect(row.locator('.sdot.stop')).toBeVisible()
   await row.locator('.acts .more').click()
   await page.locator('.cmenu .it', { hasText: 'Resume' }).click()
-  await expect.poll(async () => (await torrents()).find(t => t.id === seeding.id)!.status, { timeout: 8000 }).not.toBe(0)
+  await expect.poll(async () => (await torrents()).find(t => t.id === seeding.id)!.status).not.toBe(0)
 })
 
 // The reason the column exists: a touch screen never fires hover, so a hover-gated
@@ -188,7 +188,7 @@ test('context menu and labels dialog write labels', async ({ page }) => {
   await page.locator('.modal input').fill('e2e')
   await page.locator('.modal input').press('Enter')
   await page.locator('.modal').getByRole('button', { name: 'Save' }).click()
-  await expect.poll(async () => (await torrents()).find(x => x.id === t.id)!.labels, { timeout: 8000 }).toContain('e2e')
+  await expect.poll(async () => (await torrents()).find(x => x.id === t.id)!.labels).toContain('e2e')
   await rpc('torrent_set', { ids: [t.id], labels: t.labels })
 })
 
@@ -215,7 +215,7 @@ test('dead fixture tracker: issues on a fresh daemon, down + notice once the out
   await expect(item.locator('.sub')).toHaveText(/down · |of \d+ failing/)
   await page.evaluate(() => localStorage.setItem('tm.trkfail', JSON.stringify([['127.0.0.1', Math.floor(Date.now() / 1000) - 700]])))
   await page.reload()
-  await expect(page.locator('.list .notice', { hasText: 'unreachable' })).toContainText('127.0.0.1', { timeout: 15000 })
+  await expect(page.locator('.list .notice', { hasText: 'unreachable' })).toContainText('127.0.0.1')
   await expect(item.locator('.sub.down')).toHaveText(/^down · /)
 })
 
@@ -225,14 +225,14 @@ test('add by magnet then remove it', async ({ page }) => {
   await page.locator('.modal input[placeholder^="magnet"]').fill(magnet)
   await page.locator('.modal input[placeholder^="magnet"]').press('Enter')
   await page.locator('.modal').getByRole('button', { name: /Add torrent/ }).click()
-  await expect.poll(async () => (await torrents()).some(t => t.name === 'e2e-added'), { timeout: 8000 }).toBe(true)
+  await expect.poll(async () => (await torrents()).some(t => t.name === 'e2e-added')).toBe(true)
   const row = page.locator('.row', { hasText: 'e2e-added' })
-  await expect(row).toBeVisible({ timeout: 8000 })
+  await expect(row).toBeVisible()
   await row.click({ button: 'right' })
   await page.locator('.cmenu .it', { hasText: 'Remove and delete data' }).click()
   await shot(page, 'confirm-remove')
   await page.locator('.modal').getByRole('button', { name: /^Delete torrent and data/ }).click()
-  await expect.poll(async () => (await torrents()).some(t => t.name === 'e2e-added'), { timeout: 8000 }).toBe(false)
+  await expect.poll(async () => (await torrents()).some(t => t.name === 'e2e-added')).toBe(false)
 })
 
 test('verify local data on the errored torrent goes through Check and lands back in error', async ({ page }) => {
@@ -240,13 +240,20 @@ test('verify local data on the errored torrent goes through Check and lands back
   const bad = all.torrents.find(t => t.error !== 0)!
   const row = page.locator(`.row[data-id="${bad.id}"]`)
   await row.click({ button: 'right' })
+  // The torrent is in error before and after, so only the request shows that Verify did anything.
+  const sent = page.waitForRequest(r => {
+    if (r.method() !== 'POST' || !r.url().endsWith('/transmission/rpc')) return false
+    const body = r.postDataJSON() as { method: string; params?: { ids?: number[] } }
+    return body.method === 'torrent_verify' && !!body.params?.ids?.includes(bad.id)
+  })
   await page.locator('.cmenu .it', { hasText: 'Verify local data' }).click()
+  expect((await (await sent).response())?.ok()).toBe(true)
   // status 2 (check) is brief on a 16 MB file; accept either seeing it or the end state
   await expect.poll(async () => {
     const t = (await rpc<{ torrents: { id: number; error: number; status: number }[] }>('torrent_get', { fields: ['id', 'error', 'status'], ids: [bad.id] })).torrents[0]
     return t.status === 2 || t.status === 1 ? 'checking' : t.error !== 0 ? 'error' : 'other'
-  }, { timeout: 10000 }).not.toBe('other')
-  await expect(row.locator('.sdot.err')).toBeVisible({ timeout: 15000 })
+  }).not.toBe('other')
+  await expect(row.locator('.sdot.err')).toBeVisible()
 })
 
 test('settings round-trip through session-set', async ({ page }) => {
@@ -257,7 +264,7 @@ test('settings round-trip through session-set', async ({ page }) => {
   const inp = page.locator('.opt', { hasText: 'Upload limit' }).nth(1).locator('input')
   await inp.fill(String(before.alt_speed_up + 7))
   await inp.press('Enter')
-  await expect.poll(async () => (await rpc<{ 'alt_speed_up': number }>('session_get', { fields: ['alt_speed_up'] })).alt_speed_up, { timeout: 8000 }).toBe(before.alt_speed_up + 7)
+  await expect.poll(async () => (await rpc<{ 'alt_speed_up': number }>('session_get', { fields: ['alt_speed_up'] })).alt_speed_up).toBe(before.alt_speed_up + 7)
   await rpc('session_set', { 'alt_speed_up': before.alt_speed_up })
   await page.locator('.side-item', { hasText: 'Network' }).click()
   await shot(page, 'settings-network')
@@ -270,8 +277,8 @@ test('stats popover and turtle toggle', async ({ page }) => {
   await page.keyboard.press('Escape')
   const before = await rpc<{ 'alt_speed_enabled': boolean }>('session_get', { fields: ['alt_speed_enabled'] })
   await page.locator('#turtle').click()
-  await expect.poll(async () => (await rpc<{ 'alt_speed_enabled': boolean }>('session_get', { fields: ['alt_speed_enabled'] })).alt_speed_enabled, { timeout: 8000 }).toBe(!before.alt_speed_enabled)
+  await expect.poll(async () => (await rpc<{ 'alt_speed_enabled': boolean }>('session_get', { fields: ['alt_speed_enabled'] })).alt_speed_enabled).toBe(!before.alt_speed_enabled)
   await expect(page.locator('.speeds .lim')).toHaveCount(before.alt_speed_enabled ? 0 : 1)
   await page.locator('#turtle').click()
-  await expect.poll(async () => (await rpc<{ 'alt_speed_enabled': boolean }>('session_get', { fields: ['alt_speed_enabled'] })).alt_speed_enabled, { timeout: 8000 }).toBe(before.alt_speed_enabled)
+  await expect.poll(async () => (await rpc<{ 'alt_speed_enabled': boolean }>('session_get', { fields: ['alt_speed_enabled'] })).alt_speed_enabled).toBe(before.alt_speed_enabled)
 })

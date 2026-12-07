@@ -53,7 +53,7 @@ test('signing in renders live data, and no browser auth dialog appears', async (
   await page.click('button[type="submit"]')
 
   await expect(page).toHaveURL(new RegExp(`${APP.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/?$`))
-  await expect(page.locator('.row').first()).toBeVisible({ timeout: 15000 })
+  await expect(page.locator('.row').first()).toBeVisible()
   await expect(page.locator('.speeds .tot').first()).toContainText('this session')
   expect(prompted, 'a browser auth dialog appeared').toBe(false)
 
@@ -68,11 +68,11 @@ test('a signed-in session survives a reload', async ({ browser }) => {
   await page.fill('input[name="username"]', USER)
   await page.fill('input[name="password"]', PASS)
   await page.click('button[type="submit"]')
-  await expect(page.locator('.row').first()).toBeVisible({ timeout: 15000 })
+  await expect(page.locator('.row').first()).toBeVisible()
 
   await page.reload()
   await expect(page).not.toHaveURL(/\/login$/)
-  await expect(page.locator('.row').first()).toBeVisible({ timeout: 15000 })
+  await expect(page.locator('.row').first()).toBeVisible()
   await ctx.close()
 })
 
