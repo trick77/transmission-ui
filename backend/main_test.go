@@ -98,7 +98,7 @@ func TestRunRejectsBadConfig(t *testing.T) {
 }
 
 // Shutdown during OIDC discovery ends the start at once and cleanly, not
-// after the 30s discovery timeout with a startup error.
+// after oidcDiscoveryTimeout.
 func TestRunStopsDuringDiscovery(t *testing.T) {
 	asked := make(chan struct{}, 1)
 	idp := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
@@ -132,8 +132,10 @@ func TestRunStopsDuringDiscovery(t *testing.T) {
 	if err := run(ctx); err != nil {
 		t.Fatalf("want a clean stop, got %v", err)
 	}
-	if d := time.Since(start); d > 5*time.Second {
-		t.Fatalf("run took %v after the context ended", d)
+	// run hides a discovery that ignored the stop: it waits out the timeout,
+	// then still returns nil. Only the time tells, so the limit sits just below.
+	if d := time.Since(start); d > oidcDiscoveryTimeout-5*time.Second {
+		t.Fatalf("run took %v, it waited out the discovery timeout", d)
 	}
 }
 

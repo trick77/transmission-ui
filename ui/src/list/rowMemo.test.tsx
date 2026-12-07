@@ -2,7 +2,7 @@ import { memo, type ComponentProps } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { render, waitFor } from "@testing-library/react";
 import { App } from "../app/App";
-import { set, startPolling } from "../state/store";
+import { get, set, startPolling } from "../state/store";
 import { installFakeDaemon, type FakeDaemon } from "../test/fakeDaemon";
 
 // Counts how often List's props get past memo. The real Row is memo too, so whatever
@@ -35,16 +35,20 @@ it("a poll re-renders only the rows whose torrent changed", async () => {
   );
   renders.length = 0;
   daemon.torrents[1].peers_connected = 77; // id 2
-  await waitFor(
-    () =>
-      expect(document.querySelector('.row[data-id="2"]')).toHaveTextContent(
-        "of 77 peers",
-      ),
-    { timeout: 4000 },
+  await waitFor(() =>
+    expect(document.querySelector('.row[data-id="2"]')).toHaveTextContent(
+      "of 77 peers",
+    ),
   );
   expect(new Set(renders)).toEqual(new Set([2]));
   // and a tick that brings nothing re-renders none
   renders.length = 0;
-  await new Promise((r) => setTimeout(r, 2200));
+  const asked = daemon.of("torrent_get").length;
+  // Every applied poll appends a sample, in the same store write as the torrents.
+  const { history } = get();
+  await waitFor(() => {
+    expect(daemon.of("torrent_get").length).toBeGreaterThan(asked);
+    expect(get().history).not.toBe(history);
+  });
   expect(renders).toEqual([]);
-}, 10000);
+});

@@ -28,6 +28,9 @@ import (
 //go:embed all:dist
 var distFS embed.FS
 
+// oidcDiscoveryTimeout is how long a start waits for the identity provider.
+const oidcDiscoveryTimeout = 30 * time.Second
+
 func main() {
 	// The runtime image is distroless: no shell, no wget, so the container
 	// healthcheck re-executes this binary instead.
@@ -72,7 +75,7 @@ func run(parent context.Context) error {
 
 	var oidc httpapi.OIDC
 	if cfg.AuthMode == config.AuthModeOIDC {
-		dctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		dctx, cancel := context.WithTimeout(ctx, oidcDiscoveryTimeout)
 		defer cancel()
 		if oidc, err = auth.NewOIDC(dctx, httpapi.OIDCConfig(cfg)); err != nil {
 			// A stop asked for during discovery is a clean exit, not a failed start.

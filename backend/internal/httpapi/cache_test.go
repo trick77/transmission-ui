@@ -15,6 +15,7 @@ import (
 
 	"github.com/trick77/ship/kit/auth"
 	"github.com/trick77/ship/kit/ratelimit"
+	"github.com/trick77/ship/kit/waittest"
 	"github.com/trick77/transmission-ui/backend/internal/config"
 )
 
@@ -212,41 +213,72 @@ func TestFormLoginFloodDoesNotLockOthersOut(t *testing.T) {
 		r.Header.Set("X-Forwarded-For", "203.0.113.9, "+client)
 		return r
 	}
+	// The production queue length, at a pace that frees no slot during the
+	// test: however slow the runner, a full queue stays full, and a turn shared
+	// with the flood is a refusal rather than a delay to measure.
+	const gap = time.Hour
+	srv.throttle = ratelimit.NewThrottle(gap, gap*(loginMaxWait/loginGap))
+	ctx := waittest.Context(t)
+	floodCtx, endFlood := context.WithCancel(ctx)
+	defer endFlood()
 	const flood = 40 // far past loginMaxWait / loginGap
 	codes := make(chan int, flood)
 	for range flood {
 		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
-			defer cancel()
 			rec := httptest.NewRecorder()
-			srv.Handler().ServeHTTP(rec, from("198.51.100.7", "nope").WithContext(ctx))
+			srv.Handler().ServeHTTP(rec, from("198.51.100.7", "nope").WithContext(floodCtx))
 			codes <- rec.Code
 		}()
 	}
-	refused := 0
-	for range flood {
-		if <-codes == http.StatusTooManyRequests {
-			refused++
+	next := func(what string) int {
+		t.Helper()
+		select {
+		case code := <-codes:
+			return code
+		case <-ctx.Done():
+			t.Fatalf("%s: not reached within %v", what, waittest.HangGuard)
+			return 0
 		}
 	}
-	if refused == 0 {
-		t.Fatal("a flood from one address was all queued, none refused")
+	// A refusal means the queue is full. The queued attempts hold it until
+	// endFlood.
+	answered, refused := 0, false
+	for !refused && answered < flood {
+		refused = next("a refused flood attempt") == http.StatusTooManyRequests
+		answered++
+	}
+	if !refused {
+		t.Fatal("a flood from one address was all judged, none refused")
 	}
 
-	start := time.Now()
 	rec := httptest.NewRecorder()
-	srv.Handler().ServeHTTP(rec, from("198.51.100.8", "daemonpass"))
-	if rec.Code != http.StatusFound || time.Since(start) > loginGap/2 {
-		t.Fatalf("another client during the flood: want a prompt sign-in, got %d after %v", rec.Code, time.Since(start))
+	srv.Handler().ServeHTTP(rec, from("198.51.100.8", "daemonpass").WithContext(ctx))
+	// An attempt cut off by ctx leaves the recorder's default 200.
+	if ctx.Err() != nil {
+		t.Fatalf("another client's sign-in: not reached within %v", waittest.HangGuard)
+	}
+	if rec.Code != http.StatusFound {
+		t.Fatalf("another client during the flood: want a sign-in, got %d", rec.Code)
+	}
+
+	endFlood()
+	for ; answered < flood; answered++ {
+		next("the rest of the flood to end")
 	}
 }
 
 // formTry posts a wrong password from client, as the proxy forwards it.
-func formTry(srv *Server, client string) *httptest.ResponseRecorder {
+func formTry(t *testing.T, srv *Server, client string) *httptest.ResponseRecorder {
+	t.Helper()
 	r := post(url.Values{"username": {"daemonuser"}, "password": {"nope"}})
 	r.Header.Set("X-Forwarded-For", client)
+	ctx := waittest.Context(t)
 	rec := httptest.NewRecorder()
-	srv.Handler().ServeHTTP(rec, r)
+	srv.Handler().ServeHTTP(rec, r.WithContext(ctx))
+	// Queued for a turn that the test's gap puts past any wait.
+	if ctx.Err() != nil {
+		t.Fatalf("an attempt from %s: not reached within %v", client, waittest.HangGuard)
+	}
 	return rec
 }
 
@@ -254,22 +286,22 @@ func formTry(srv *Server, client string) *httptest.ResponseRecorder {
 // by kit, and the answer is still the sign-in page rather than a bare error.
 func TestFormLoginRefusalCarriesTheRealWait(t *testing.T) {
 	srv, _ := formServer(t)
-	// The first attempt books the next turn 7.99s out, 2.99s past the 5s
-	// queue: the second is refused for 2.99s less the time between them,
-	// "3" rounded up on any runner that takes under 0.99s for the two.
-	const wait = 2990 * time.Millisecond
-	srv.throttle = ratelimit.NewThrottle(5*time.Second+wait, 5*time.Second)
+	// The first attempt books the next turn an hour past the queue: the second
+	// is refused for that hour less the time between them, however slow the
+	// runner.
+	const wait = time.Hour
+	srv.throttle = ratelimit.NewThrottle(loginMaxWait+wait, loginMaxWait)
 	start := time.Now()
-	if rec := formTry(srv, "198.51.100.7"); rec.Code != http.StatusUnauthorized {
+	if rec := formTry(t, srv, "198.51.100.7"); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("first attempt: want 401, got %d", rec.Code)
 	}
-	rec := formTry(srv, "198.51.100.7")
-	// A slower runner shrinks the wait: the header is then the remainder
-	// rounded up, between what is left now and 3.
-	least := max(int(math.Ceil((wait - time.Since(start)).Seconds())), 1)
+	rec := formTry(t, srv, "198.51.100.7")
+	// The header is the remainder rounded up, between what is left now and the
+	// whole wait.
+	least, most := int(math.Ceil((wait - time.Since(start)).Seconds())), int(wait.Seconds())
 	got, err := strconv.Atoi(rec.Header().Get("Retry-After"))
-	if rec.Code != http.StatusTooManyRequests || err != nil || got < least || got > 3 {
-		t.Fatalf("want 429 with Retry-After in [%d, 3], got %d %q", least, rec.Code, rec.Header().Get("Retry-After"))
+	if rec.Code != http.StatusTooManyRequests || err != nil || got < least || got > most {
+		t.Fatalf("want 429 with Retry-After in [%d, %d], got %d %q", least, most, rec.Code, rec.Header().Get("Retry-After"))
 	}
 	if !strings.Contains(rec.Body.String(), "Too many attempts") {
 		t.Fatalf("want the sign-in page with the error, got %q", rec.Body.String())
@@ -281,13 +313,13 @@ func TestFormLoginRefusalCarriesTheRealWait(t *testing.T) {
 func TestFormLoginThrottlesIPv6ByItsSlash64(t *testing.T) {
 	srv, _ := formServer(t)
 	srv.throttle = ratelimit.NewThrottle(time.Minute, loginMaxWait)
-	if rec := formTry(srv, "2001:db8:1:2::1"); rec.Code != http.StatusUnauthorized {
+	if rec := formTry(t, srv, "2001:db8:1:2::1"); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("first attempt: want 401, got %d", rec.Code)
 	}
-	if rec := formTry(srv, "2001:db8:1:2::ffff"); rec.Code != http.StatusTooManyRequests {
+	if rec := formTry(t, srv, "2001:db8:1:2::ffff"); rec.Code != http.StatusTooManyRequests {
 		t.Fatalf("same /64: want 429, got %d", rec.Code)
 	}
-	if rec := formTry(srv, "2001:db8:1:3::1"); rec.Code != http.StatusUnauthorized {
+	if rec := formTry(t, srv, "2001:db8:1:3::1"); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("next /64: want 401, got %d", rec.Code)
 	}
 }

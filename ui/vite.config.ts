@@ -36,6 +36,10 @@ export default defineConfig(({ mode }) => {
       environment: "jsdom",
       globals: true,
       setupFiles: ["./src/test/setup.ts"],
+      // Hang guards, not speed limits: a loaded machine must not fail a test. Above asyncUtilTimeout
+      // (src/test/setup.ts), so a hung waitFor reports its own assertion first.
+      testTimeout: 60_000,
+      hookTimeout: 60_000,
       // ui/sim/ is the standalone fake daemon; its tests run here, but it stays out of the coverage
       // include below so the project floor keeps measuring the app itself.
       include: ["src/**/*.test.{ts,tsx}", "sim/**/*.test.ts"],

@@ -66,9 +66,8 @@ async function mount(
   startPolling();
   refreshNow();
   if (!opts.unauthorized)
-    await waitFor(
-      () => expect(document.querySelectorAll(".row").length).toBeGreaterThan(0),
-      { timeout: 4000 },
+    await waitFor(() =>
+      expect(document.querySelectorAll(".row").length).toBeGreaterThan(0),
     );
   return r;
 }
@@ -322,7 +321,7 @@ describe("shell", () => {
 
   it("shows a sign-in screen when there is no session", async () => {
     await mount({ unauthorized: true });
-    await screen.findByText(/Your session has ended/, {}, { timeout: 4000 });
+    await screen.findByText(/Your session has ended/);
     expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
   });
 
@@ -333,7 +332,7 @@ describe("shell", () => {
     vi.spyOn(globalThis, "fetch").mockRejectedValue(
       new Error("connection refused"),
     );
-    await screen.findByText(/Can't reach the daemon/, {}, { timeout: 4000 });
+    await screen.findByText(/Can't reach the daemon/);
     expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
     // A daemon that is down is not an auth problem: the app stays on screen.
     expect(document.querySelector(".signin")).toBeNull();
@@ -342,7 +341,7 @@ describe("shell", () => {
 
   it("replaces the shell with a sign-in screen when the session is gone", async () => {
     await mount({ unauthorized: true });
-    await screen.findByRole("button", { name: "Sign in" }, { timeout: 4000 });
+    await screen.findByRole("button", { name: "Sign in" });
     // The point of the screen is that none of the app is behind it.
     expect(document.querySelector(".signin")).toBeInTheDocument();
     expect(document.querySelector(".sidebar")).toBeNull();
@@ -352,11 +351,7 @@ describe("shell", () => {
 
   it("sends the sign-in button to the login endpoint", async () => {
     await mount({ unauthorized: true });
-    const btn = await screen.findByRole(
-      "button",
-      { name: "Sign in" },
-      { timeout: 4000 },
-    );
+    const btn = await screen.findByRole("button", { name: "Sign in" });
     // jsdom will not navigate, and location.href has no spy-able setter, so
     // swap the whole object for the duration of the click.
     const real = window.location;
