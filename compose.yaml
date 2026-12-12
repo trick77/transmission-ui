@@ -30,6 +30,9 @@ services:
       context: .
       dockerfile: Containerfile
     restart: unless-stopped
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+      ship.deploy: "true"
 
     environment:
       # The host's zone, from TIMEZONE in .env (the container's TZ).
