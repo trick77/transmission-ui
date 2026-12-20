@@ -3,8 +3,8 @@ module github.com/trick77/transmission-ui/backend
 go 1.27.2
 
 require (
-	github.com/trick77/ship/kit v0.24.2
-	github.com/trick77/ship/kit/auth v0.4.6
+	github.com/trick77/ship/kit v0.25.0
+	github.com/trick77/ship/kit/auth v0.4.7
 	golang.org/x/text v0.45.0
 )
 
