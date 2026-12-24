@@ -116,12 +116,9 @@ func run(parent context.Context) error {
 	}
 
 	server := httpx.NewServer(cfg.Addr, srv.Handler())
-	// Called once the port is bound, so a taken one never logs a start.
-	server.BaseContext = func(net.Listener) context.Context {
+	if err := httpx.ServeReady(ctx, server, 10*time.Second, func(net.Addr) {
 		log.Info("started", "addr", cfg.Addr, "auth", cfg.AuthMode, "upstream", cfg.RPCUpstream)
-		return context.Background()
-	}
-	if err := httpx.Serve(ctx, server, 10*time.Second); err != nil {
+	}); err != nil {
 		return err
 	}
 	log.Info("stopped")
