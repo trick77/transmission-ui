@@ -1,14 +1,22 @@
 package main
 
 import (
+	"bufio"
 	"context"
+	"encoding/json"
+	"fmt"
 	"io/fs"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/trick77/ship/kit/logging"
 )
 
 // The container healthcheck probes the liveness route under the app's own
@@ -84,6 +92,115 @@ func TestRunJoinsLogLevelAndConfigFaults(t *testing.T) {
 	err := run(t.Context())
 	if err == nil || !strings.Contains(err.Error(), "verbose") || !strings.Contains(err.Error(), "PUBLIC_FQDN") {
 		t.Fatalf("want the LOG_LEVEL and PUBLIC_FQDN faults together, got %v", err)
+	}
+}
+
+// The log collector reads every line as ECS JSON, the one about a bad LOG_LEVEL
+// included.
+func TestRunLogsBadLevelAsECS(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "log")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	stderr, logger := os.Stderr, slog.Default()
+	os.Stderr = f
+	defer func() {
+		os.Stderr = stderr
+		slog.SetDefault(logger)
+	}()
+	t.Setenv("LOG_LEVEL", "verbose")
+	runErr := run(t.Context())
+	slog.Error("startup", logging.Err(runErr))
+
+	out, err := os.ReadFile(f.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var line map[string]any
+	if err := json.Unmarshal(out, &line); err != nil {
+		t.Fatalf("not one JSON line: %v: %s", err, out)
+	}
+	if line["service.name"] != "transmission-ui" || !strings.Contains(fmt.Sprint(line["error.message"]), "verbose") {
+		t.Fatalf("want the service and the fault on the line, got %s", out)
+	}
+}
+
+// runLogged runs the app in form mode on addr and returns its log lines. onLine
+// sees each one as it is written.
+func runLogged(t *testing.T, addr string, onLine func(msg string, stop func())) ([]string, error) {
+	t.Helper()
+	if _, err := fs.Stat(distFS, "dist/index.html"); err != nil {
+		t.Skip("no UI bundle in dist: make fe-build")
+	}
+	t.Setenv("LOG_LEVEL", "info")
+	t.Setenv("BACKEND_ADDR", addr)
+	t.Setenv("PUBLIC_FQDN", "127.0.0.1:8080")
+	t.Setenv("BACKEND_AUTH_MODE", "form")
+	t.Setenv("TRANSMISSION_USER", "user")
+	t.Setenv("TRANSMISSION_PASSWORD", "pass")
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	stderr, logger := os.Stderr, slog.Default()
+	os.Stderr = w
+	defer func() {
+		os.Stderr = stderr
+		slog.SetDefault(logger)
+	}()
+	// The timeout only guards against a hang.
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		err := run(ctx)
+		_ = w.Close()
+		done <- err
+	}()
+	var msgs []string
+	for sc := bufio.NewScanner(r); sc.Scan(); {
+		var line struct {
+			Message string `json:"message"`
+			Service string `json:"service.name"`
+		}
+		if err := json.Unmarshal(sc.Bytes(), &line); err != nil || line.Service != "transmission-ui" {
+			t.Errorf("not an ECS line of this service: %s", sc.Text())
+		}
+		msgs = append(msgs, line.Message)
+		onLine(line.Message, cancel)
+	}
+	return msgs, <-done
+}
+
+func TestRunLogsStartAndStop(t *testing.T) {
+	msgs, err := runLogged(t, "127.0.0.1:0", func(msg string, stop func()) {
+		if msg == "started" {
+			stop()
+		}
+	})
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if n := len(msgs); n < 2 || msgs[n-2] != "started" || msgs[n-1] != "stopped" {
+		t.Fatalf("want started, then stopped as the last line, got %q", msgs)
+	}
+}
+
+// A taken port is a failed start: no line may claim the app came up.
+func TestRunPortTakenLogsNoStart(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	msgs, err := runLogged(t, ln.Addr().String(), func(string, func()) {})
+	if err == nil {
+		t.Fatal("want an error for a taken port")
+	}
+	if slices.Contains(msgs, "started") || slices.Contains(msgs, "stopped") {
+		t.Fatalf("a failed start logged %q", msgs)
 	}
 }
 

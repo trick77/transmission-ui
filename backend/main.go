@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io/fs"
 	"log/slog"
+	"net"
 	"os"
 	"time"
 	_ "time/tzdata" // the distroless image ships no zoneinfo; TZ from .env must load anyway
@@ -16,7 +17,6 @@ import (
 	"github.com/trick77/ship/kit/httpx"
 	"github.com/trick77/ship/kit/logging"
 	kitrun "github.com/trick77/ship/kit/run"
-	"github.com/trick77/ship/kit/version"
 	"github.com/trick77/transmission-ui/backend/internal/config"
 	"github.com/trick77/transmission-ui/backend/internal/httpapi"
 	"github.com/trick77/transmission-ui/backend/internal/orphans"
@@ -49,10 +49,13 @@ func run(parent context.Context) error {
 	// not only the server after it.
 	ctx, stop := kitrun.Context(parent)
 	defer stop()
+	// At the default level first, so a bad LOG_LEVEL is itself reported in the ECS shape.
+	if _, err := setupLogging(""); err != nil {
+		return err
+	}
 	cfg, cfgErr := config.Load()
-	// Logging first, so the config faults go out in the configured shape; a bad LOG_LEVEL joins them, so every
-	// fault is listed at once.
-	log, err := logging.Setup(logging.Options{Level: os.Getenv("LOG_LEVEL")})
+	// A bad LOG_LEVEL joins the config faults, so every fault is listed at once.
+	log, err := setupLogging(os.Getenv("LOG_LEVEL"))
 	if err != nil {
 		return errors.Join(err, cfgErr)
 	}
@@ -82,7 +85,7 @@ func run(parent context.Context) error {
 			// ctx alone decides: go-oidc wraps some failures with %v, which
 			// drops context.Canceled from the chain.
 			if ctx.Err() != nil {
-				log.Info("stopped during oidc discovery")
+				log.Info("stopped", "during", "oidc_discovery")
 				return nil
 			}
 			return err
@@ -112,8 +115,22 @@ func run(parent context.Context) error {
 		log.Info("orphan finder on", "roots", len(cfg.DataRoots), "config", cfg.DaemonConfig.Daemon)
 	}
 
-	log.Info("listening", "addr", cfg.Addr, "version", version.String(), "auth", cfg.AuthMode, "upstream", cfg.RPCUpstream)
-	return httpx.Serve(ctx, httpx.NewServer(cfg.Addr, srv.Handler()), 10*time.Second)
+	server := httpx.NewServer(cfg.Addr, srv.Handler())
+	// Called once the port is bound, so a taken one never logs a start.
+	server.BaseContext = func(net.Listener) context.Context {
+		log.Info("started", "addr", cfg.Addr, "auth", cfg.AuthMode, "upstream", cfg.RPCUpstream)
+		return context.Background()
+	}
+	if err := httpx.Serve(ctx, server, 10*time.Second); err != nil {
+		return err
+	}
+	log.Info("stopped")
+	return nil
+}
+
+// setupLogging installs the process logger; every line carries the service name and version.
+func setupLogging(level string) (*slog.Logger, error) {
+	return logging.Setup(logging.Options{Level: level, Format: logging.ECS, Service: "transmission-ui"})
 }
 
 // healthcheck probes the local listener's liveness route. The daemon upstream

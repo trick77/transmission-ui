@@ -345,7 +345,7 @@ func TestCallbackRejectsWrongGroup(t *testing.T) {
 	}
 	// The refusal names who was turned away, so an operator can act on it.
 	if out := logs.String(); !strings.Contains(out, "level=WARN") ||
-		!strings.Contains(out, "subject=u3") || !strings.Contains(out, "username=mallory") {
+		!strings.Contains(out, "subject=u3") || !strings.Contains(out, "user=mallory") {
 		t.Fatalf("refusal log does not name the user: %q", out)
 	}
 }
