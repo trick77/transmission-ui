@@ -2,8 +2,8 @@ github.com/coreos/go-oidc/v3 v3.22.0 h1:y8M77qLxyngarwgF2GyM8BNksxlcvofh5o/47cZN
 github.com/coreos/go-oidc/v3 v3.22.0/go.mod h1:hXahH/nlbP1Mi2E5FvVsIQVa6ZM2UlLSDizduhbtoDw=
 github.com/go-jose/go-jose/v4 v4.1.9 h1:pKfeQkig1NmgK4hJrZYXLEYURXfoJB61Larw0uIW4gY=
 github.com/go-jose/go-jose/v4 v4.1.9/go.mod h1:x4oUasVrzR7071A4TnHLGSPpNOm2a21K9Kf04k1rs08=
-github.com/trick77/ship/kit v0.26.2 h1:b+RRh8OqJwBsMUkCNmIYqKCUtQIkmT9qtLl9Hmxe5ug=
-github.com/trick77/ship/kit v0.26.2/go.mod h1:cE+kQhN2nb5j2ML174YKdGrC41M2GxnILzQLqFupsHE=
+github.com/trick77/ship/kit v0.27.0 h1:dwNBP2ofFYbWAsqaiM5Vy8MenxEgeMQ3ddCIhDNnex0=
+github.com/trick77/ship/kit v0.27.0/go.mod h1:cE+kQhN2nb5j2ML174YKdGrC41M2GxnILzQLqFupsHE=
 github.com/trick77/ship/kit/auth v0.4.7 h1:pNiA/qI+y8SxBWqmaNLPdSDLN+JQwQjy0a6HmzreWYo=
 github.com/trick77/ship/kit/auth v0.4.7/go.mod h1:d0Qjd1PtajnEFS0ngNjvwhHyhF/SA1NCqf8JxcxegVQ=
 golang.org/x/crypto v0.62.0 h1:fnfBGeDTM7ALeYoo88VbAksoKfWscObCOiUvImAbwZo=
