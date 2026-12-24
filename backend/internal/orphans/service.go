@@ -392,7 +392,7 @@ func (s *Service) Delete(ctx context.Context, scanID, id, who string) error {
 		delete(s.result.byID, e.ID)
 	}
 	s.mu.Unlock()
-	s.log.InfoContext(ctx, "orphan deleted", "path", e.Path, "kind", e.Kind, "bytes", e.Size, "files", e.Files, "user", who)
+	s.log.InfoContext(ctx, "orphan deleted", "path", e.Path, "kind", e.Kind, "size_bytes", e.Size, "files", e.Files, "user", who)
 	return nil
 }
 

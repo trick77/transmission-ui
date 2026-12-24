@@ -299,11 +299,11 @@ func (s *Server) handleCallback(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, auth.ErrNotInGroup):
 		s.log.WarnContext(r.Context(), "login rejected: missing group", "subject", claims.Subject,
-			"username", claims.PreferredUsername, "required", s.cfg.OIDCAllowedGroup)
+			"user", claims.PreferredUsername, "required_group", s.cfg.OIDCAllowedGroup)
 		httpx.WriteError(w, http.StatusForbidden, "forbidden")
 		return
 	case err != nil:
-		s.log.WarnContext(r.Context(), "oidc callback failed", logging.Err(err))
+		s.log.WarnContext(r.Context(), "OIDC callback failed", logging.Err(err))
 		httpx.WriteError(w, http.StatusUnauthorized, "authentication failed")
 		return
 	}
