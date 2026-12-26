@@ -106,7 +106,7 @@ func TestAppShellHiddenWhenSignedOut(t *testing.T) {
 	if strings.Contains(body, "tmui-base") {
 		t.Fatal("served the app bundle to an anonymous visitor")
 	}
-	if !strings.Contains(body, "Continue to sign in") {
+	if !strings.Contains(body, "Continue to log in") {
 		t.Fatalf("want the form-less sign-in card, got %q", body)
 	}
 	if strings.Contains(body, "name=\"password\"") {

@@ -35,7 +35,7 @@ var loginPage = template.Must(template.New("login").Parse(`<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sign in · transmission-ui</title>
+<title>Log in · transmission-ui</title>
 <!-- The page stands apart from the bundle: its icon is embedded here and
      served from /login-assets/ like the fonts and the background. Same file as
      ui/icons/icon.svg. -->
@@ -116,11 +116,11 @@ var loginPage = template.Must(template.New("login").Parse(`<!doctype html>
     </svg>
     <span class="name">transmission-ui</span>
   </div>
-  <h1>Sign in</h1>
+  <h1>Log in</h1>
 {{if .OIDC}}
   <p class="sub">This seedbox is behind single sign-on.</p>
   {{if .Error}}<p class="err">{{.Error}}</p>{{end}}
-  <a class="btn" href="{{.Base}}/api/auth/login">Continue to sign in</a>
+  <a class="btn" href="{{.Base}}/api/auth/login">Continue to log in</a>
 {{else}}
   <p class="sub">Use the daemon's RPC username and password.</p>
   {{if .Error}}<p class="err">{{.Error}}</p>{{end}}
@@ -128,7 +128,7 @@ var loginPage = template.Must(template.New("login").Parse(`<!doctype html>
   <input id="u" name="username" autocomplete="username" autofocus required>
   <label for="p">Password</label>
   <input id="p" name="password" type="password" autocomplete="current-password" required>
-  <button type="submit">Sign in</button>
+  <button type="submit">Log in</button>
 {{end}}
 {{if .OIDC}}</div>{{else}}</form>{{end}}
 </html>`))

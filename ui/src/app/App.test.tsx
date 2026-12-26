@@ -322,7 +322,7 @@ describe("shell", () => {
   it("shows a sign-in screen when there is no session", async () => {
     await mount({ unauthorized: true });
     await screen.findByText(/Your session has ended/);
-    expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Log in" })).toBeInTheDocument();
   });
 
   it("shows the retry banner when the daemon is unreachable", async () => {
@@ -333,7 +333,7 @@ describe("shell", () => {
       new Error("connection refused"),
     );
     await screen.findByText(/Can't reach the daemon/);
-    expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Log in" })).toBeNull();
     // A daemon that is down is not an auth problem: the app stays on screen.
     expect(document.querySelector(".signin")).toBeNull();
     expect(document.querySelector(".sidebar")).toBeInTheDocument();
@@ -341,7 +341,7 @@ describe("shell", () => {
 
   it("replaces the shell with a sign-in screen when the session is gone", async () => {
     await mount({ unauthorized: true });
-    await screen.findByRole("button", { name: "Sign in" });
+    await screen.findByRole("button", { name: "Log in" });
     // The point of the screen is that none of the app is behind it.
     expect(document.querySelector(".signin")).toBeInTheDocument();
     expect(document.querySelector(".sidebar")).toBeNull();
@@ -351,7 +351,7 @@ describe("shell", () => {
 
   it("sends the sign-in button to the login endpoint", async () => {
     await mount({ unauthorized: true });
-    const btn = await screen.findByRole("button", { name: "Sign in" });
+    const btn = await screen.findByRole("button", { name: "Log in" });
     // jsdom will not navigate, and location.href has no spy-able setter, so
     // swap the whole object for the duration of the click.
     const real = window.location;
