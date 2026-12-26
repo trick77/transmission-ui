@@ -16,7 +16,7 @@ function SignIn() {
     <div className="signin">
       <div className="card">
         <BrandMark />
-        <h1>Sign in</h1>
+        <h1>Log in</h1>
         <p className="sub">Your session has ended.</p>
         <button
           className="btn primary"
@@ -24,7 +24,7 @@ function SignIn() {
             location.href = `${basePath()}/api/auth/login`;
           }}
         >
-          Sign in
+          Log in
         </button>
       </div>
     </div>

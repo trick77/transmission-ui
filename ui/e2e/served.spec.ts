@@ -33,7 +33,7 @@ test('a session expiring mid-use shows the sign-in screen instead of a dead page
   // A dead session takes the whole screen: leaving the shell up behind a banner
   // reads as a working app whose every action silently fails.
   await expect(page.locator('.signin')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible()
   await expect(page.locator('.row')).toHaveCount(0)
   await expect(page.locator('.sidebar')).toHaveCount(0)
   await page.screenshot({ path: 'test-results/served-unauthorized.png' })

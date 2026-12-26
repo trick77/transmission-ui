@@ -46,7 +46,7 @@ func TestShellRevalidatesWith304(t *testing.T) {
 		t.Fatalf("want 304 for a matching validator, got %d", again.Code)
 	}
 	// A validator must not open the shell to someone who is signed out.
-	if anon := get(srv, "/", nil, "If-None-Match", tag); anon.Code != http.StatusOK || !strings.Contains(anon.Body.String(), "Sign in") {
+	if anon := get(srv, "/", nil, "If-None-Match", tag); anon.Code != http.StatusOK || !strings.Contains(anon.Body.String(), "Log in") {
 		t.Fatalf("signed out with a validator: want the sign-in card, got %d", anon.Code)
 	}
 }
