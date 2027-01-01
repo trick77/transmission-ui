@@ -11,6 +11,7 @@ import { App } from "./App";
 import {
   get,
   refreshNow,
+  runAndDeselect,
   set,
   startPolling,
   type Density,
@@ -627,6 +628,106 @@ describe("list interactions", () => {
     expect(document.querySelector(".cmenu")).toHaveTextContent(
       "Verify local data",
     );
+  });
+
+  describe("selection after an action", () => {
+    const fromMenu = (label: string) => {
+      fireEvent.click(document.querySelector('#selbar [title="More"]')!);
+      fireEvent.click(
+        within(document.querySelector(".cmenu") as HTMLElement).getByText(
+          label,
+        ),
+      );
+    };
+    const inDialog = async (button: string) => {
+      const dlg = await screen.findByRole("dialog");
+      fireEvent.click(await within(dlg).findByRole("button", { name: button }));
+    };
+    const move = async () => {
+      fireEvent.click(within(selbar()).getByRole("button", { name: "Move" }));
+      await inDialog("Move");
+    };
+
+    it.each<[string, string, () => void | Promise<void>]>([
+      ["Move", "torrent_set_location", move],
+      [
+        "Labels",
+        "torrent_set",
+        async () => {
+          fromMenu("Labels…");
+          await inDialog("archive");
+          await inDialog("Save");
+        },
+      ],
+      [
+        "Limits",
+        "torrent_set",
+        async () => {
+          fromMenu("Limits & priority…");
+          await inDialog("High");
+        },
+      ],
+      ["Verify", "torrent_verify", () => fromMenu("Verify local data")],
+      ["Re-announce", "torrent_reannounce", () => fromMenu("Re-announce")],
+    ])("%s clears it", async (_, method, act) => {
+      await mount();
+      set({ selected: new Set([2, 4]) });
+      await waitFor(() => expect(selbar()).toHaveTextContent("2 selected"));
+      await act();
+      await waitFor(() => expect(selbar()).toBeNull());
+      const sent = daemon.of(method).flatMap((a) => a.ids as number[]);
+      expect(sent.sort()).toEqual([2, 4]);
+    });
+
+    it("Pause and queue moves keep it", async () => {
+      await mount();
+      set({ selected: new Set([2, 4]) });
+      await waitFor(() => expect(selbar()).toHaveTextContent("2 selected"));
+      // run() polls once the action is through, so a later torrent_get proves it finished.
+      const settled = async (method: string) => {
+        await waitFor(() => {
+          const names = daemon.calls.map((c) => c.method);
+          expect(names).toContain(method);
+          expect(names.lastIndexOf("torrent_get")).toBeGreaterThan(
+            names.indexOf(method),
+          );
+        });
+      };
+      fireEvent.click(within(selbar()).getByRole("button", { name: "Pause" }));
+      await settled("torrent_stop");
+      expect(selbar()).toHaveTextContent("2 selected");
+      fireEvent.click(document.querySelector('#selbar [title="More"]')!);
+      const menu = document.querySelector(".cmenu") as HTMLElement;
+      fireEvent.mouseEnter(within(menu).getByText("Queue position"));
+      fireEvent.click(within(menu).getByText("Move up"));
+      await settled("queue_move_up");
+      expect(selbar()).toHaveTextContent("2 selected");
+    });
+
+    it("a failed Move keeps it for the retry", async () => {
+      await mount();
+      set({ selected: new Set([2, 4]) });
+      await waitFor(() => expect(selbar()).toHaveTextContent("2 selected"));
+      const original = globalThis.fetch;
+      vi.spyOn(globalThis, "fetch").mockImplementation((url, init) =>
+        String(init?.body).includes("torrent_set_location")
+          ? Promise.resolve(new Response("", { status: 500 }))
+          : original(url, init),
+      );
+      await move();
+      await screen.findByText(/^Move failed/);
+      expect(selbar()).toHaveTextContent("2 selected");
+    });
+
+    it("only the torrents acted on leave it", async () => {
+      await mount();
+      const before = new Set([2, 4]);
+      set({ selected: before });
+      await runAndDeselect("Verify", [1], () => Promise.resolve());
+      expect(get().selected).toBe(before);
+      await runAndDeselect("Verify", [1, 2], () => Promise.resolve());
+      expect([...get().selected]).toEqual([4]);
+    });
   });
 
   it("view menu acts on everything in view", async () => {

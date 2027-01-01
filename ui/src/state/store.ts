@@ -412,6 +412,28 @@ export async function run(label: string, fn: () => Promise<unknown>) {
   }
 }
 
+/**
+ * run() for one-shot actions: once the daemon accepted it, the torrents it was for leave
+ * the selection. A failure keeps them selected for the retry. Pause/Resume and the queue
+ * moves stay on plain run(): those get repeated or reverted on the same selection.
+ */
+export function runAndDeselect(
+  label: string,
+  ids: number[],
+  fn: () => Promise<unknown>,
+) {
+  return run(label, async () => {
+    await fn();
+    // Only these ids: the user may have selected others while the call was in flight.
+    if (ids.some((id) => snap.selected.has(id)))
+      set((s) => {
+        const selected = new Set(s.selected);
+        for (const id of ids) selected.delete(id);
+        return { selected };
+      });
+  });
+}
+
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /**
