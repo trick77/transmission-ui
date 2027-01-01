@@ -921,6 +921,19 @@ describe("list interactions", () => {
     expect(daemon.of("torrent_stop")).toHaveLength(0);
   });
 
+  it("keyboard: a selected torrent the search hides is left alone", async () => {
+    await mount();
+    set({ selected: new Set([2]), focusId: 6, search: "Pride" });
+    await waitFor(() => expect(rows()).toHaveLength(1));
+    expect(selbar()).toBeNull();
+    fireEvent.keyDown(document, { key: " " });
+    await waitFor(() =>
+      expect(daemon.of("torrent_start")[0]).toEqual({ ids: [6] }),
+    );
+    fireEvent.keyDown(document, { key: "Backspace" });
+    expect(get().dialog).toEqual({ kind: "confirm-remove", ids: [6] });
+  });
+
   it("keyboard: Space on a focused button is left to the button", async () => {
     await mount();
     set({ selected: new Set([2]) });
