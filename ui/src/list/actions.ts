@@ -1,7 +1,7 @@
 // Menu item lists shared by the row context menu, the selection bar's ⋮ and the toolbar's view menu.
 import * as api from "../rpc/methods";
 import { Status } from "../rpc/types";
-import { get, run, set, toast } from "../state/store";
+import { get, run, runAndDeselect, set, toast } from "../state/store";
 import type { MenuItem } from "../app/ui";
 
 /** Resume wins over Pause as soon as one of them is stopped. */
@@ -30,12 +30,13 @@ export function torrentMenu(ids: number[]): MenuItem[] {
     {
       icon: "globe",
       label: "Re-announce",
-      onClick: () => void run("Re-announce", () => api.reannounce(ids)),
+      onClick: () =>
+        void runAndDeselect("Re-announce", ids, () => api.reannounce(ids)),
     },
     {
       icon: "check",
       label: "Verify local data",
-      onClick: () => void run("Verify", () => api.verify(ids)),
+      onClick: () => void runAndDeselect("Verify", ids, () => api.verify(ids)),
     },
     { sep: true, label: "" },
     {

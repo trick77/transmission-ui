@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Icon } from "../icons/Icon";
-import { get, removeSequence, run, set, useStore } from "../state/store";
+import {
+  get,
+  removeSequence,
+  run,
+  runAndDeselect,
+  set,
+  useStore,
+} from "../state/store";
 import * as api from "../rpc/methods";
 import { bytes } from "../lib/format";
 import { labelCounts } from "../lib/model";
@@ -205,7 +212,7 @@ function Labels({ ids, onClose }: { ids: number[]; onClose: () => void }) {
     }
     onClose();
     if (groups.size)
-      void run("Labels", () =>
+      void runAndDeselect("Labels", ids, () =>
         Promise.all(
           [...groups].map(([k, g]) =>
             api.setTorrent(g, { labels: JSON.parse(k) as string[] }),
@@ -289,7 +296,9 @@ function Location({ ids, onClose }: { ids: number[]; onClose: () => void }) {
             className="btn primary"
             onClick={() => {
               onClose();
-              void run("Move", () => api.setLocation(ids, path));
+              void runAndDeselect("Move", ids, () =>
+                api.setLocation(ids, path),
+              );
             }}
           >
             Move
@@ -379,7 +388,7 @@ function Limits({ ids, onClose }: { ids: number[]; onClose: () => void }) {
     load().catch(() => {});
   }, [load]);
   const setT = (label: string, args: api.TorrentSetArgs) =>
-    void run(label, () => api.setTorrent(ids, args).then(load));
+    void runAndDeselect(label, ids, () => api.setTorrent(ids, args).then(load));
   return (
     <Modal
       title="Limits & priority"
