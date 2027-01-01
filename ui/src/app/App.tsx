@@ -6,7 +6,14 @@ import { SidebarResizer } from "./SidebarResizer";
 import { List } from "../list/List";
 import { Inspector } from "../inspector/Inspector";
 import { Dialogs } from "../dialogs/Dialogs";
-import { get, run, selectAllVisible, set, useStore } from "../state/store";
+import {
+  get,
+  run,
+  selectAllVisible,
+  set,
+  useStore,
+  visibleSelection,
+} from "../state/store";
 import * as api from "../rpc/methods";
 import { basePath } from "../rpc/client";
 import { anyStopped } from "../list/actions";
@@ -50,11 +57,9 @@ export function App() {
         return;
       }
       if (inField || s.dialog.kind !== "none") return;
-      const ids = s.selected.size
-        ? [...s.selected]
-        : s.focusId != null
-          ? [s.focusId]
-          : [];
+      // Never the selected rows a search or filter hides: the selection bar does not show them.
+      const sel = visibleSelection();
+      const ids = sel.length ? sel : s.focusId != null ? [s.focusId] : [];
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a") {
         e.preventDefault();
         selectAllVisible();

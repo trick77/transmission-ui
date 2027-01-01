@@ -459,6 +459,12 @@ export function setViewOrder(ids: number[]) {
   viewOrder = ids;
 }
 
+/** The selected ids the list shows: what the selection bar counts and the keyboard acts on. */
+export function visibleSelection() {
+  const shown = new Set(viewOrder);
+  return [...snap.selected].filter((id) => shown.has(id));
+}
+
 /** Select everything the list shows; a second time, with all of it selected, clears. */
 export function selectAllVisible() {
   const ids = viewOrder;
